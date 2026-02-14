@@ -54,12 +54,25 @@
     state: directory
     mode: '0755'
 
-- name: Symlink neovide_settings.lua from dotfiles
+- name: Symlink init.lua from dotfiles
   file:
-    src: "{{ dotfiles_dir }}/config/nvim/lua/neovide_settings.lua"
-    dest: "{{ config_dir }}/nvim/lua/neovide_settings.lua"
+    src: "{{ dotfiles_dir }}/config/nvim/init.lua"
+    dest: "{{ config_dir }}/nvim/init.lua"
     state: link
     force: yes
+
+- name: Symlink lua config files from dotfiles
+  file:
+    src: "{{ dotfiles_dir }}/config/nvim/lua/{{ item }}"
+    dest: "{{ config_dir }}/nvim/lua/{{ item }}"
+    state: link
+    force: yes
+  loop:
+    - neovide_settings.lua
+    - chadrc.lua
+    - options.lua
+    - mappings.lua
+    - autocmds.lua
 
 - name: Display Neovim setup note
   debug:
