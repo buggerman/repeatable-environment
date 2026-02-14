@@ -185,7 +185,14 @@ ansible-playbook playbook.yml --skip-tags "gui,terminal"
 ├── config/
 │   ├── ghostty/config               → ~/.config/ghostty/config
 │   ├── neovide/config.toml          → ~/.config/neovide/config.toml
-│   ├── nvim/lua/neovide_settings.lua → ~/.config/nvim/lua/neovide_settings.lua
+│   ├── nvim/
+│   │   ├── init.lua                 → ~/.config/nvim/init.lua
+│   │   └── lua/
+│   │       ├── neovide_settings.lua → ~/.config/nvim/lua/neovide_settings.lua
+│   │       ├── chadrc.lua           → ~/.config/nvim/lua/chadrc.lua
+│   │       ├── options.lua          → ~/.config/nvim/lua/options.lua
+│   │       ├── mappings.lua         → ~/.config/nvim/lua/mappings.lua
+│   │       └── autocmds.lua         → ~/.config/nvim/lua/autocmds.lua
 │   ├── starship/starship.toml       → ~/.config/starship.toml
 │   └── uv/config.toml               → ~/.config/uv/config.toml
 └── zsh/.zshrc                       → ~/.zshrc
