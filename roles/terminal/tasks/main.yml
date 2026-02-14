@@ -1,0 +1,121 @@
+---
+# ============================================================================
+# Terminal Role - Install Ghostty
+# ============================================================================
+
+- name: Create Ghostty config directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ config_dir }}/ghostty"
+    - "{{ config_dir }}/ghostty/shaders"
+
+- name: Install Ghostty (macOS)
+  community.general.homebrew_cask:
+    name: ghostty
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install Ghostty dependencies (Arch/CachyOS)
+  community.general.pacman:
+    name:
+      - gtk4
+      - libadwaita
+      - pandoc
+    state: present
+  become: yes
+  when: ansible_os_family == "Archlinux"
+
+- name: Install Ghostty from AUR (Arch/CachyOS)
+  block:
+    - name: Check if yay is installed
+      command: which yay
+      register: yay_check
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Install Ghostty via yay
+      command: yay -S --noconfirm ghostty
+      when: yay_check.rc == 0
+      register: ghostty_install
+      changed_when: "'up to date' not in ghostty_install.stdout"
+
+    - name: Display manual installation note if yay not found
+      debug:
+        msg: |
+          ⚠️ yay not found. Please install Ghostty manually:
+          https://github.com/ghostty-org/ghostty
+      when: yay_check.rc != 0
+  when: ansible_os_family == "Archlinux"
+
+- name: Build Ghostty from source (Debian/Ubuntu/Fedora)
+  block:
+    - name: Install Ghostty build dependencies (Debian/Ubuntu)
+      apt:
+        name:
+          - build-essential
+          - libgtk-4-dev
+          - libadwaita-1-dev
+          - git
+          - zig
+        state: present
+        update_cache: yes
+      become: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install Ghostty build dependencies (Fedora)
+      dnf:
+        name:
+          - '@Development Tools'
+          - gtk4-devel
+          - libadwaita-devel
+          - git
+          - zig
+        state: present
+      become: yes
+      when: ansible_os_family == "RedHat"
+
+    - name: Clone Ghostty repository
+      git:
+        repo: "https://github.com/ghostty-org/ghostty.git"
+        dest: "/tmp/ghostty"
+        version: main
+        update: yes
+
+    - name: Build Ghostty
+      command: zig build -Doptimize=ReleaseFast
+      args:
+        chdir: "/tmp/ghostty"
+      register: ghostty_build
+      changed_when: true
+
+    - name: Install Ghostty binary
+      copy:
+        src: "/tmp/ghostty/zig-out/bin/ghostty"
+        dest: "{{ home_dir }}/.local/bin/ghostty"
+        mode: '0755'
+        remote_src: yes
+
+    - name: Clean up Ghostty build directory
+      file:
+        path: "/tmp/ghostty"
+        state: absent
+  when: ansible_os_family in ["Debian", "RedHat"]
+
+- name: Clone ghostty-cursor-shaders repository
+  git:
+    repo: "{{ ghostty_shaders_repo }}"
+    dest: "{{ config_dir }}/ghostty/shaders/ghostty-cursor-shaders"
+    update: yes
+
+- name: Symlink Ghostty config files from dotfiles
+  file:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    state: link
+    force: yes
+  loop:
+    - { src: "{{ dotfiles_dir }}/config/ghostty/config", dest: "{{ config_dir }}/ghostty/config" }
+    - { src: "{{ dotfiles_dir }}/config/ghostty/shaders/neovide.glsl", dest: "{{ config_dir }}/ghostty/shaders/neovide.glsl" }

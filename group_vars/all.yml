@@ -1,0 +1,32 @@
+---
+# ============================================================================
+# Global Variables - All Platforms
+# ============================================================================
+
+# Repository URLs
+dotfiles_repo: "git@github.com:buggerman/dotfiles.git"
+nvchad_starter_repo: "https://github.com/NvChad/starter"
+ghostty_shaders_repo: "https://github.com/sahaj-b/ghostty-cursor-shaders"
+
+# Directories
+home_dir: "{{ ansible_env.HOME }}"
+config_dir: "{{ home_dir }}/.config"
+dotfiles_dir: "{{ home_dir }}/dotfiles"
+
+# Python settings
+python_version: "3.14"
+
+# Node.js settings
+nodejs_version: "22"
+
+# User info (for git config)
+git_user_name: "buggerman"
+git_user_email: "11626756+buggerman@users.noreply.github.com"
+
+# Fonts to install
+nerd_fonts:
+  - "JetBrainsMono"
+  - "Monaspace"
+
+# Skip GUI apps in certain environments
+skip_gui: false

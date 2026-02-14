@@ -1,0 +1,63 @@
+---
+# ============================================================================
+# Python Role - Install uv and Python
+# ============================================================================
+
+- name: Install uv (macOS)
+  community.general.homebrew:
+    name: uv
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install uv (Linux - via curl)
+  block:
+    - name: Download and install uv
+      shell: curl -LsSf https://astral.sh/uv/install.sh | sh
+      args:
+        creates: "{{ home_dir }}/.cargo/bin/uv"
+      environment:
+        CARGO_HOME: "{{ home_dir }}/.cargo"
+        RUSTUP_HOME: "{{ home_dir }}/.rustup"
+
+    - name: Add uv to PATH in profile
+      lineinfile:
+        path: "{{ home_dir }}/.zshrc"
+        line: 'export PATH="$HOME/.cargo/bin:$PATH"'
+        create: yes
+        state: present
+  when: ansible_os_family != "Darwin"
+
+- name: Ensure uv config directory exists
+  file:
+    path: "{{ config_dir }}/uv"
+    state: directory
+    mode: '0755'
+
+- name: Create uv config if not exists from dotfiles
+  copy:
+    src: "{{ dotfiles_dir }}/config/uv/config.toml"
+    dest: "{{ config_dir }}/uv/config.toml"
+    force: no
+    remote_src: yes
+
+- name: Check if Python {{ python_version }} is installed
+  shell: uv python list | grep -q "{{ python_version }}"
+  register: python_installed
+  ignore_errors: yes
+  changed_when: false
+
+- name: Install Python {{ python_version }} with uv
+  command: uv python install {{ python_version }}
+  when: python_installed.rc != 0
+
+- name: Display Python setup note
+  debug:
+    msg: |
+      ✅ uv and Python {{ python_version }} installed!
+
+      Usage:
+      - Create venv: uv venv --python {{ python_version }}
+      - Add packages: uv add requests
+      - Run scripts: uv run python script.py
+
+      Config: ~/.config/uv/config.toml

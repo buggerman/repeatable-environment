@@ -1,0 +1,127 @@
+---
+# ============================================================================
+# Common Role - Basic Setup & Dotfiles
+# ============================================================================
+
+- name: Ensure required directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ config_dir }}"
+    - "{{ config_dir }}/starship"
+    - "{{ config_dir }}/uv"
+    - "{{ home_dir }}/.local/bin"
+
+- name: Install essential packages (macOS)
+  community.general.homebrew:
+    name:
+      - git
+      - zsh
+      - direnv
+      - eza
+      - bat
+      - ripgrep
+      - starship
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install essential packages (Debian/Ubuntu)
+  apt:
+    name:
+      - git
+      - zsh
+      - direnv
+      - bat
+      - ripgrep
+    state: present
+    update_cache: yes
+  become: yes
+  when: ansible_os_family == "Debian"
+
+- name: Install essential packages (Arch/CachyOS)
+  community.general.pacman:
+    name:
+      - git
+      - zsh
+      - direnv
+      - eza
+      - bat
+      - ripgrep
+      - starship
+    state: present
+  become: yes
+  when: ansible_os_family == "Archlinux"
+
+- name: Install essential packages (Fedora/RHEL)
+  dnf:
+    name:
+      - git
+      - zsh
+      - direnv
+      - bat
+      - ripgrep
+    state: present
+  become: yes
+  when: ansible_os_family == "RedHat"
+
+# Install eza and starship via cargo on Linux (not in default repos)
+- name: Check if cargo is available
+  command: which cargo
+  register: cargo_check
+  ignore_errors: yes
+  changed_when: false
+  when: ansible_os_family != "Darwin" and ansible_os_family != "Archlinux"
+
+- name: Install eza via cargo (Debian/Ubuntu/Fedora)
+  command: cargo install eza
+  args:
+    creates: "{{ home_dir }}/.cargo/bin/eza"
+  when:
+    - ansible_os_family != "Darwin"
+    - ansible_os_family != "Archlinux"
+    - cargo_check.rc == 0
+
+- name: Install starship via cargo (Debian/Ubuntu/Fedora)
+  command: cargo install starship --locked
+  args:
+    creates: "{{ home_dir }}/.cargo/bin/starship"
+  when:
+    - ansible_os_family != "Darwin"
+    - ansible_os_family != "Archlinux"
+    - cargo_check.rc == 0
+
+- name: Clone dotfiles repository
+  git:
+    repo: "{{ dotfiles_repo }}"
+    dest: "{{ dotfiles_dir }}"
+    update: yes
+    accept_hostkey: yes
+
+- name: Symlink dotfiles configs
+  file:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    state: link
+    force: yes
+  loop:
+    - { src: "{{ dotfiles_dir }}/zsh/.zshrc", dest: "{{ home_dir }}/.zshrc" }
+    - { src: "{{ dotfiles_dir }}/config/starship/starship.toml", dest: "{{ config_dir }}/starship.toml" }
+    - { src: "{{ dotfiles_dir }}/config/uv/config.toml", dest: "{{ config_dir }}/uv/config.toml" }
+
+- name: Set zsh as default shell
+  user:
+    name: "{{ ansible_user_id }}"
+    shell: /bin/zsh
+  become: yes
+  when: ansible_os_family != "Darwin"  # macOS requires different approach
+
+- name: Configure git user
+  git_config:
+    scope: global
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+  loop:
+    - { name: "user.name", value: "{{ git_user_name }}" }
+    - { name: "user.email", value: "{{ git_user_email }}" }

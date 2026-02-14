@@ -1,0 +1,23 @@
+# Ansible
+*.retry
+.ansible/
+ansible.log
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Backup files
+*.backup
+*.bak
+
+# Logs
+*.log

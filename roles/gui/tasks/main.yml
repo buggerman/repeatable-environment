@@ -1,0 +1,97 @@
+---
+# ============================================================================
+# GUI Role - Install Neovide
+# ============================================================================
+
+- name: Create Neovide config directory
+  file:
+    path: "{{ config_dir }}/neovide"
+    state: directory
+    mode: '0755'
+
+- name: Install Neovide (macOS)
+  community.general.homebrew_cask:
+    name: neovide
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install Neovide (Arch/CachyOS)
+  community.general.pacman:
+    name: neovide
+    state: present
+  become: yes
+  when: ansible_os_family == "Archlinux"
+
+- name: Install Neovide via cargo (Debian/Ubuntu/Fedora)
+  block:
+    - name: Check if cargo is available
+      command: which cargo
+      register: cargo_check
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Install Neovide build dependencies (Debian/Ubuntu)
+      apt:
+        name:
+          - cmake
+          - libfreetype6-dev
+          - libfontconfig1-dev
+          - libxcb-xfixes0-dev
+          - libxkbcommon-dev
+          - python3
+        state: present
+      become: yes
+      when:
+        - ansible_os_family == "Debian"
+        - cargo_check.rc == 0
+
+    - name: Install Neovide build dependencies (Fedora)
+      dnf:
+        name:
+          - cmake
+          - freetype-devel
+          - fontconfig-devel
+          - libxcb-devel
+          - libxkbcommon-devel
+          - python3
+        state: present
+      become: yes
+      when:
+        - ansible_os_family == "RedHat"
+        - cargo_check.rc == 0
+
+    - name: Install Neovide via cargo
+      command: cargo install neovide
+      args:
+        creates: "{{ home_dir }}/.cargo/bin/neovide"
+      when: cargo_check.rc == 0
+
+    - name: Display manual installation note if cargo not found
+      debug:
+        msg: |
+          ⚠️ cargo not found. Install Rust first:
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+          Then run: cargo install neovide
+      when: cargo_check.rc != 0
+  when: ansible_os_family in ["Debian", "RedHat"]
+
+- name: Symlink Neovide config from dotfiles
+  file:
+    src: "{{ dotfiles_dir }}/config/neovide/config.toml"
+    dest: "{{ config_dir }}/neovide/config.toml"
+    state: link
+    force: yes
+
+- name: Display Neovide setup note
+  debug:
+    msg: |
+      ✅ Neovide installed!
+
+      Launch with: neovide
+
+      Cursor effects configured:
+      - Style: railgun
+      - Animation: 0.02s
+      - Particle density: 8.0
+
+      See ~/.config/neovide/config.toml for settings

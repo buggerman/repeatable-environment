@@ -1,0 +1,74 @@
+---
+# ============================================================================
+# Neovim Role - Install Neovim and NvChad
+# ============================================================================
+
+- name: Install Neovim (macOS)
+  community.general.homebrew:
+    name: neovim
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install Neovim (Debian/Ubuntu)
+  apt:
+    name: neovim
+    state: present
+  become: yes
+  when: ansible_os_family == "Debian"
+
+- name: Install Neovim (Arch/CachyOS)
+  community.general.pacman:
+    name: neovim
+    state: present
+  become: yes
+  when: ansible_os_family == "Archlinux"
+
+- name: Install Neovim (Fedora/RHEL)
+  dnf:
+    name: neovim
+    state: present
+  become: yes
+  when: ansible_os_family == "RedHat"
+
+- name: Check if Neovim config already exists
+  stat:
+    path: "{{ config_dir }}/nvim/.git"
+  register: nvim_config
+
+- name: Backup existing Neovim config if not a git repo
+  command: mv "{{ config_dir }}/nvim" "{{ config_dir }}/nvim.backup.{{ ansible_date_time.epoch }}"
+  when:
+    - nvim_config.stat.exists is defined
+    - not nvim_config.stat.exists
+
+- name: Clone NvChad starter
+  git:
+    repo: "{{ nvchad_starter_repo }}"
+    dest: "{{ config_dir }}/nvim"
+    update: yes
+  when: not nvim_config.stat.exists
+
+- name: Create Neovim lua directory
+  file:
+    path: "{{ config_dir }}/nvim/lua"
+    state: directory
+    mode: '0755'
+
+- name: Symlink neovide_settings.lua from dotfiles
+  file:
+    src: "{{ dotfiles_dir }}/config/nvim/lua/neovide_settings.lua"
+    dest: "{{ config_dir }}/nvim/lua/neovide_settings.lua"
+    state: link
+    force: yes
+
+- name: Display Neovim setup note
+  debug:
+    msg: |
+      ✅ NvChad installed!
+
+      On first launch, Neovim will:
+      - Install lazy.nvim plugin manager
+      - Download and compile all plugins
+      - This may take 1-2 minutes
+
+      Run: nvim

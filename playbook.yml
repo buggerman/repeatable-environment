@@ -1,0 +1,93 @@
+---
+# ============================================================================
+# Repeatable Development Environment Setup
+# ============================================================================
+# Cross-platform playbook for macOS, Linux, and WSL
+# Sets up: Ghostty, NvChad, Neovide, uv, fnm, starship, dotfiles
+# ============================================================================
+
+- name: Setup Development Environment
+  hosts: local
+  gather_facts: true
+
+  vars:
+    dotfiles_repo: "git@github.com:buggerman/dotfiles.git"
+    dotfiles_dir: "{{ ansible_env.HOME }}/dotfiles"
+
+  pre_tasks:
+    - name: Detect WSL
+      set_fact:
+        is_wsl: "{{ 'microsoft' in ansible_kernel | lower or 'WSL' in ansible_kernel }}"
+      tags: always
+
+    - name: Detect WSLg support
+      shell: command -v wslview
+      register: wslg_check
+      ignore_errors: yes
+      changed_when: false
+      when: is_wsl
+      tags: always
+
+    - name: Set WSLg availability
+      set_fact:
+        has_wslg: "{{ wslg_check.rc == 0 if is_wsl else false }}"
+      when: is_wsl
+      tags: always
+
+    - name: Display detected environment
+      debug:
+        msg: |
+          Detected Environment:
+          - OS Family: {{ ansible_os_family }}
+          - Distribution: {{ ansible_distribution | default('N/A') }}
+          - Is WSL: {{ is_wsl }}
+          - Has WSLg: {{ has_wslg | default(false) }}
+          - Architecture: {{ ansible_architecture }}
+      tags: always
+
+  roles:
+    - role: common
+      tags: [common, always]
+
+    - role: fonts
+      tags: [fonts, gui]
+
+    - role: terminal
+      tags: [terminal, gui]
+      when: not is_wsl or (is_wsl and has_wslg | default(false))
+
+    - role: neovim
+      tags: [neovim, editor]
+
+    - role: gui
+      tags: [gui, neovide]
+      when: not is_wsl or (is_wsl and has_wslg | default(false))
+
+    - role: python
+      tags: [python, languages]
+
+    - role: nodejs
+      tags: [nodejs, node, languages]
+
+  post_tasks:
+    - name: Display completion message
+      debug:
+        msg: |
+          ========================================
+          🎉 Setup Complete!
+          ========================================
+
+          Next steps:
+          1. Restart your shell: exec $SHELL
+          2. Launch Ghostty (if installed)
+          3. Open Neovim - plugins will auto-install
+          4. Run 'neovide' for GUI Neovim
+
+          Config locations:
+          - Ghostty: ~/.config/ghostty/config
+          - Neovim: ~/.config/nvim/
+          - Neovide: ~/.config/neovide/config.toml
+          - Dotfiles: {{ dotfiles_dir }}
+
+          ========================================
+      tags: always

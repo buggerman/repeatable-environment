@@ -1,0 +1,58 @@
+---
+# ============================================================================
+# Fonts Role - Install Nerd Fonts
+# ============================================================================
+
+- name: Tap homebrew fonts cask (macOS)
+  community.general.homebrew_tap:
+    name: homebrew/cask-fonts
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install Nerd Fonts (macOS)
+  community.general.homebrew_cask:
+    name: "font-{{ item | lower }}-nerd-font"
+    state: present
+  loop:
+    - jetbrains-mono
+    - monaspace-neon
+  when: ansible_os_family == "Darwin"
+
+- name: Create fonts directory (Linux)
+  file:
+    path: "{{ home_dir }}/.local/share/fonts"
+    state: directory
+    mode: '0755'
+  when: ansible_os_family != "Darwin"
+
+- name: Download and install JetBrainsMono Nerd Font (Linux)
+  block:
+    - name: Download JetBrainsMono Nerd Font
+      get_url:
+        url: "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
+        dest: "/tmp/JetBrainsMono.zip"
+        mode: '0644'
+
+    - name: Unzip JetBrainsMono Nerd Font
+      unarchive:
+        src: "/tmp/JetBrainsMono.zip"
+        dest: "{{ home_dir }}/.local/share/fonts"
+        remote_src: yes
+
+    - name: Clean up font zip
+      file:
+        path: "/tmp/JetBrainsMono.zip"
+        state: absent
+
+    - name: Update font cache
+      command: fc-cache -fv
+      changed_when: false
+  when: ansible_os_family != "Darwin" and not is_wsl
+
+- name: Display WSL font installation note
+  debug:
+    msg: |
+      ⚠️ WSL Detected: Fonts should be installed on Windows.
+      Download from: https://github.com/ryanoasis/nerd-fonts/releases
+      Install JetBrainsMono Nerd Font in Windows for WSL access.
+  when: is_wsl

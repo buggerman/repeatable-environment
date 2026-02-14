@@ -1,0 +1,57 @@
+---
+# ============================================================================
+# Node.js Role - Install fnm and Node.js
+# ============================================================================
+
+- name: Install fnm (macOS)
+  community.general.homebrew:
+    name: fnm
+    state: present
+  when: ansible_os_family == "Darwin"
+
+- name: Install fnm (Linux - via curl)
+  block:
+    - name: Download and install fnm
+      shell: curl -fsSL https://fnm.vercel.app/install | bash
+      args:
+        creates: "{{ home_dir }}/.local/share/fnm"
+      environment:
+        SHELL: /bin/zsh
+
+    - name: Add fnm to PATH in zshrc
+      lineinfile:
+        path: "{{ home_dir }}/.zshrc"
+        line: 'eval "$(fnm env --use-on-cd --corepack-enabled)"'
+        create: yes
+        state: present
+  when: ansible_os_family != "Darwin"
+
+- name: Check if Node.js {{ nodejs_version }} is installed
+  shell: fnm list | grep -q "{{ nodejs_version }}"
+  register: nodejs_installed
+  ignore_errors: yes
+  changed_when: false
+  environment:
+    PATH: "{{ ansible_env.PATH }}:/opt/homebrew/bin:{{ home_dir }}/.local/share/fnm"
+
+- name: Install Node.js {{ nodejs_version }} with fnm
+  shell: |
+    eval "$(fnm env)"
+    fnm install {{ nodejs_version }}
+    fnm default {{ nodejs_version }}
+  when: nodejs_installed.rc != 0
+  environment:
+    PATH: "{{ ansible_env.PATH }}:/opt/homebrew/bin:{{ home_dir }}/.local/share/fnm"
+
+- name: Display Node.js setup note
+  debug:
+    msg: |
+      ✅ fnm and Node.js {{ nodejs_version }} installed!
+
+      Usage:
+      - Install version: fnm install 20
+      - Use version: fnm use 20
+      - Set default: fnm default 20
+      - Auto-switch: Create .node-version file in project
+
+      fnm auto-switches on cd (--use-on-cd enabled)
